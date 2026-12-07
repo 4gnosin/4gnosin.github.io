@@ -88,6 +88,14 @@ window.SUBJECT_DATA["stoixeia-psyxis-klimatismou"].exercises.push(...
           "ψυκτικού μέσου",
           "μορφή"
         ],
+        "acceptedAnswers": [
+          [
+            "ατμοποίησης",
+            "συμπύκνωσης",
+            "ψυκτικού μέσου",
+            "μορφή"
+          ]
+        ],
         "bank": [
           "συμπύκνωσης",
           "ατμοποίησης",

@@ -461,8 +461,11 @@ function esc(s) {
     }
     if (item.kind === "blank") {
       const slots = a.blank || [];
-      return item.answers.every(function (ans, i) {
-        return slots[i] === ans;
+      const answerSets = [item.answers].concat(item.acceptedAnswers || []);
+      return answerSets.some(function (answers) {
+        return answers.length === item.answers.length && item.answers.every(function (_, i) {
+          return slots[i] === answers[i];
+        });
       });
     }
     const n = parseNumber(a.calc || "");
@@ -799,6 +802,34 @@ function esc(s) {
       .replace(/(?:\uE000BR\uE000)+/g, "<br>");
   }
 
+  function renderTable(b) {
+    return (
+      '<table class="units">' +
+      (b.caption ? "<caption>" + renderProseText(b.caption) + "</caption>" : "") +
+      "<thead><tr>" +
+      b.headers
+        .map(function (h) {
+          return "<th>" + renderProseText(h) + "</th>";
+        })
+        .join("") +
+      "</tr></thead><tbody>" +
+      b.rows
+        .map(function (row) {
+          return (
+            "<tr>" +
+            row
+              .map(function (c) {
+                return "<td>" + renderProseText(c) + "</td>";
+              })
+              .join("") +
+            "</tr>"
+          );
+        })
+        .join("") +
+      "</tbody></table>"
+    );
+  }
+
   function renderBlock(b) {
     if (b.type === "p") return "<p>" + renderProseText(b.text) + "</p>";
     if (b.type === "h") return "<h2 style='margin:1.4rem 0 .5rem;font-size:1.45rem'>" + renderProseText(b.text) + "</h2>";
@@ -854,33 +885,7 @@ function esc(s) {
         "</p></aside>"
       );
     }
-    if (b.type === "table") {
-      return (
-        '<table class="units">' +
-        (b.caption ? "<caption>" + renderProseText(b.caption) + "</caption>" : "") +
-        "<thead><tr>" +
-        b.headers
-          .map(function (h) {
-            return "<th>" + renderProseText(h) + "</th>";
-          })
-          .join("") +
-        "</tr></thead><tbody>" +
-        b.rows
-          .map(function (row) {
-            return (
-              "<tr>" +
-              row
-                .map(function (c) {
-                  return "<td>" + renderProseText(c) + "</td>";
-                })
-                .join("") +
-              "</tr>"
-            );
-          })
-          .join("") +
-        "</tbody></table>"
-      );
-    }
+    if (b.type === "table") return renderTable(b);
     if (b.type === "diagram") return diagram(b.id, b.caption);
     return "";
   }
@@ -2072,6 +2077,7 @@ function esc(s) {
     }
     if (item.kind === "blank") {
       const value = answer.blank || [];
+      const answerSets = [item.answers].concat(item.acceptedAnswers || []);
       const usedCount = {};
       value.forEach(function (v) {
         if (v) usedCount[v] = (usedCount[v] || 0) + 1;
@@ -2097,7 +2103,7 @@ function esc(s) {
           const cls = !filled
             ? "empty"
             : checked
-              ? filled === item.answers[i]
+              ? answerSets.some(function (answers) { return filled === answers[i]; })
                 ? "ok"
                 : "bad"
               : "";
@@ -2544,6 +2550,7 @@ function esc(s) {
     }
 
     let prevSubq = null;
+    let prevSubqPrompt = null;
     ex.items.forEach(function (item, i) {
       const answer = state.answers[i];
       let currSubq = item.subq || item.id || null;
@@ -2560,6 +2567,10 @@ function esc(s) {
       }
       const sameSubq = Boolean(currSubq && currSubq === prevSubq);
       prevSubq = currSubq;
+      const showSubqPrompt = Boolean(
+        item.subqPrompt && (!sameSubq || item.subqPrompt !== prevSubqPrompt)
+      );
+      if (item.subqPrompt) prevSubqPrompt = item.subqPrompt;
 
       const secStyle = sameSubq
         ? "margin-top:.85rem;padding-top:.75rem;border-top:1px dashed rgb(128 128 128 / .18)"
@@ -2569,8 +2580,15 @@ function esc(s) {
         const lbl = currSubq ? "Ερώτημα " + currSubq : "Ερώτημα " + (i + 1);
         inner += '<p style="margin:0 0 .6rem;font-size:.78rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--copper,#c45c26)">' + esc(lbl) + "</p>";
       }
-      if (item.subqPrompt && !sameSubq) {
+      if (showSubqPrompt) {
         inner += '<p style="margin:0 0 .85rem;opacity:.92;font-size:1.1rem;line-height:1.5;white-space:pre-line">' + renderMathText(item.subqPrompt) + "</p>";
+      }
+      if (item.tables && item.tables.length) {
+        inner += item.tables
+          .map(function (table) {
+            return '<div style="overflow-x:auto">' + renderTable(table) + "</div>";
+          })
+          .join("");
       }
       const itemSolFigs = [];
       if (item.image || (item.images && item.images.length)) {
